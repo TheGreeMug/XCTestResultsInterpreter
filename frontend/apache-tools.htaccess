@@ -1,0 +1,17 @@
+# HTTP Basic Auth (Apache). Wrong credentials show Apache's default 401 page, e.g.:
+# "Unauthorized - This server could not verify that you are authorized..."
+#
+# Setup:
+# 1) Copy this file to the same directory as your HTML, rename to:  .htaccess
+# 2) Copy .htpasswd to that directory (same folder as .htaccess).
+# 3) Replace AUTHUSERFILE below with the FULL server path to .htpasswd
+#    (cPanel: File Manager → .htpasswd → path often like /home/USER/public_html/.../.htpasswd)
+#
+# Credentials: user ETD, password e2e (change with: htpasswd -bm .htpasswd USERNAME)
+
+<FilesMatch "^(index\.html|xcoderesults\.html|mp3-strip\.html)$">
+    AuthType Basic
+    AuthName "Restricted Tools"
+    AuthUserFile /public_html/.htpasswd
+    Require valid-user
+</FilesMatch>

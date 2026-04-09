@@ -347,7 +347,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=5050, help="Port to listen on")
     parser.add_argument("--debug", action="store_true", help="Enable Flask debug mode")
     parser.add_argument("--username", default="ETD", help="Username for HTTP Basic Auth (default: ETD)")
-    parser.add_argument("--password", default="ios", help="Password for HTTP Basic Auth (default: default)")
+    parser.add_argument("--password", default="e2e", help="Password for HTTP Basic Auth (default: e2e)")
     parser.add_argument(
         "--cert",
         metavar="PATH",

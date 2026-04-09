@@ -9,7 +9,7 @@
   }
 }
 
-astudvpn.asuscomm.com {
+assurance-st.asuscomm.com {
   request_body {
     max_size 1100MB
   }
@@ -19,6 +19,10 @@ astudvpn.asuscomm.com {
   }
 
   handle /mp3/api/* {
+    reverse_proxy 127.0.0.1:5050
+  }
+
+  handle {
     reverse_proxy 127.0.0.1:5050
   }
 }

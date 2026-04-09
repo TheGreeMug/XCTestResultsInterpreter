@@ -1,0 +1,18 @@
+# Optional: Caddy HTTP Basic Auth for the same three entry pages (user ETD, password e2e).
+# Caddy's 401 HTML may differ slightly from Apache's default "Unauthorized..." text.
+# Merge into your site block; set root to your static frontend directory.
+#
+#   caddy hash-password --plaintext e2e   # to rotate password
+
+@tools_basicauth path /index.html /xcoderesults.html /mp3-strip.html /
+handle @tools_basicauth {
+	basicauth {
+		ETD $2a$14$hvTzQM1ny1bl6vtlAogDa.tGS/LX5Qflw/1OSWM4zomiFAbA05ACG
+	}
+	root * /path/to/frontend
+	file_server
+}
+handle {
+	root * /path/to/frontend
+	file_server
+}

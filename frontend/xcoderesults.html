@@ -146,6 +146,11 @@
     }
     .modal-body .why strong { color: #e0e0e0; }
     .modal-body code { background: #2a2a2a; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+    .modal-body .upload-fail-detail {
+      margin-top: 12px; padding: 10px 12px; background: #252525; border: 1px solid #3a3a3a;
+      border-radius: 8px; font-size: 13px; color: #d1d5db; text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
 
     .processing-overlay {
       display: none; position: fixed; inset: 0; z-index: 2000;
@@ -285,9 +290,14 @@
     //var API_KEY = 'pTI_mtPLR5fiyLpu0HXCBsRTSQh4KB5GhXhb1UWZAkk';                            // set to match --api-key on the server
        // var API_KEY = 'wc6aLnN7YeYdmTjZdfMEYZgHyAENkdGW6z7DnBRiHnI';                            // set to match --api-key on the server    
 
-    var API_URL = 'https://api.assurance.st/xctest';
+    // Direct to home: ASUS DDNS + router port forward 80/443 to this Mac (Caddy -> Flask :5050)
+    var API_URL = 'https://assurance-st.asuscomm.com/xctest';
+    // POST goes to: API_URL + '/api/upload'  =>  .../xctest/api/upload
+    // Cloudflare Tunnel (alternative if you prefer not to expose ports):
+    // var API_URL = 'https://api.assurance.st/xctest';
     var API_KEY = 'wc6aLnN7YeYdmTjZdfMEYZgHyAENkdGW6z7DnBRiHnI';
-
+    var HTTP_BASIC_USER = 'ETD';
+    var HTTP_BASIC_PASSWORD = 'e2e';
 
     // =====================================================================
     // DOM references
@@ -384,6 +394,26 @@
       uploadStats.hidden = true;
     }
 
+    function getUploadFailureContextText() {
+      if (!uploadStartTime) return '';
+      var elapsedSec = (Date.now() - uploadStartTime) / 1000;
+      var elapsedStr = formatDuration(elapsedSec);
+      var parts = [];
+      if (lastUploadTotal > 0) {
+        var pct = Math.min(100, Math.round((lastUploadLoaded / lastUploadTotal) * 100));
+        parts.push(
+          'Failed at about ' + pct + '% (' + formatBytes(lastUploadLoaded) + ' of ' + formatBytes(lastUploadTotal) + ')'
+        );
+      } else if (lastUploadLoaded > 0) {
+        parts.push('Sent ' + formatBytes(lastUploadLoaded) + ' before the failure');
+      }
+      parts.push('after ' + elapsedStr);
+      if (elapsedSec > 0.05 && lastUploadLoaded > 0) {
+        parts.push('avg ' + formatSpeed(lastUploadLoaded / elapsedSec));
+      }
+      return parts.join(' · ');
+    }
+
     // =====================================================================
     // Banner helpers
     // =====================================================================
@@ -416,9 +446,12 @@
       return d.innerHTML;
     }
 
-    function showHelpModal(title, message, whyText, whyIsHtml) {
+    function showHelpModal(title, message, whyText, whyIsHtml, uploadFailureContext) {
       helpModalTitle.textContent = title;
       var body = '<p>' + escapeHtml(message) + '</p>';
+      if (uploadFailureContext) {
+        body += '<div class="upload-fail-detail">' + escapeHtml(uploadFailureContext) + '</div>';
+      }
       if (whyText) {
         body += '<div class="why"><strong>Why this happens / What to do:</strong><br>' +
                 (whyIsHtml ? whyText : escapeHtml(whyText)) + '</div>';
@@ -527,7 +560,12 @@
       var url = API_URL + '/api/download/' + jobId;
       if (API_KEY) url += '?api_key=' + encodeURIComponent(API_KEY);
 
-      fetch(url)
+      var dlHeaders = {
+        'Authorization': 'Basic ' + btoa(HTTP_BASIC_USER + ':' + HTTP_BASIC_PASSWORD)
+      };
+      if (API_KEY) dlHeaders['X-API-Key'] = API_KEY;
+
+      fetch(url, { headers: dlHeaders })
         .then(function(resp) {
           if (!resp.ok) throw new Error('Download failed (' + resp.status + ')');
           return resp.blob();
@@ -694,9 +732,10 @@
           try { data = JSON.parse(xhr.responseText); } catch (_) { data = {}; }
           var jobId = data.job_id;
           if (!jobId) {
+            var failCtx = getUploadFailureContextText();
             hideProcessingOverlay();
             resetFormState();
-            showHelpModal('Upload failed', 'Server returned an unexpected response.', null, false);
+            showHelpModal('Upload failed', 'Server returned an unexpected response.', null, false, failCtx);
             return;
           }
           sessionStorage.setItem('pendingJobId', jobId);
@@ -704,6 +743,7 @@
           processingProgress.classList.add('indeterminate');
           pollStatus(jobId);
         } else {
+          var failCtx2 = getUploadFailureContextText();
           hideProcessingOverlay();
           resetFormState();
           var msg = 'Upload failed (' + xhr.status + ').';
@@ -711,25 +751,35 @@
             var errData = JSON.parse(xhr.responseText);
             if (errData.error) msg = errData.error;
           } catch (_) {}
-          showHelpModal('Upload failed', msg, null, false);
+          showHelpModal('Upload failed', msg, null, false, failCtx2);
         }
       });
 
       xhr.addEventListener('error', function() {
+        var failCtx3 = getUploadFailureContextText();
+        var diag = 'XHR status ' + xhr.status + ' (0 usually means the browser blocked the request or the network never completed TLS).';
+        if (failCtx3) diag += ' ' + failCtx3;
         hideProcessingOverlay();
         resetFormState();
+        var apiOrigin = '';
+        try { apiOrigin = new URL(API_URL).origin; } catch (e1) {}
         showHelpModal(
           'Connection failed',
           'Could not reach the conversion server.',
-          'Make sure the Mac backend is running and reachable at:<br><code>' +
-          escapeHtml(API_URL) + '</code>',
-          true
+          '1) On the phone, open <strong>' + escapeHtml(API_URL + '/api/health') + '</strong> in Safari. If that fails, the API is not reachable from the internet (DNS, router, Caddy).<br>' +
+          '2) If health works but upload still fails: the <strong>site</strong> hosting this page may send <strong>Content-Security-Policy</strong> without <code>connect-src</code> allowing your API origin <code>' + escapeHtml(apiOrigin) + '</code> (fix in Cloudflare / hosting headers).<br>' +
+          '3) Restart Flask with <code>--origins</code> including the exact origin of this page (e.g. <code>https://www.assurance.st</code>) and your API origin if you ever serve the UI from there.<br>' +
+          'API base: <code>' + escapeHtml(API_URL) + '</code>',
+          true,
+          diag
         );
       });
 
       xhr.addEventListener('abort', function() {
+        var failCtx4 = getUploadFailureContextText();
         hideProcessingOverlay();
         resetFormState();
+        showHelpModal('Upload cancelled', 'The upload was aborted.', null, false, failCtx4);
       });
 
       xhr.open('POST', API_URL + '/api/upload');

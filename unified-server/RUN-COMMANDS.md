@@ -9,19 +9,41 @@ Short reference for starting everything you need.
 From the XCTestResultsInterpreter repo root on the Mac:
 
 ```bash
+# To stop the server, press Ctrl+C in the terminal where it is running.
+# (This will terminate the Python process.)
+
 cd /Users/marius/Projects/XCTestResultsInterpreter
 source unified-server/.venv/bin/activate
 python3 -m unified-server.app \
   --host 127.0.0.1 \
   --port 5050 \
   --api-key "wc6aLnN7YeYdmTjZdfMEYZgHyAENkdGW6z7DnBRiHnI" \
-  --origins "https://assurance.st,https://www.assurance.st,https://api.assurance.st" \
+  --origins "https://assurance.st,https://www.assurance.st,https://api.assurance.st,https://assurance-st.asuscomm.com" \
   --xctest-max-upload-gb 1.0 \
   --xctest-ttl 30 \
-  --mp3-max-upload-mb 100
+  --mp3-max-upload-mb 300
+```
+# Or, if you ran the server in the background (with &), stop it using:
+#   pkill -f 'python3 -m unified-server.app'
+# End of Selection
 ```
 
 Keep this terminal open while you use the tools.
+
+### 1b. Reachability from outside your LAN (DDNS + Caddy)
+
+If uploads work at home but the browser shows **Could not reach the conversion server** on **mobile data** or another network:
+
+1. **Router:** WAN port **80** and **443** forwarded to this Mac’s **LAN IP** (same as for Let’s Encrypt).
+2. **macOS Firewall:** System Settings → Network → Firewall → Options — allow **incoming** connections for **Caddy** (otherwise the Mac can block WAN clients while localhost still works).
+3. **Test from the phone (Wi‑Fi off):**
+   ```bash
+   curl -sS https://assurance-st.asuscomm.com/xctest/api/health
+   ```
+   Expect JSON with `"status":"ok"`. If this fails, fix the network path before debugging the HTML page.
+4. **CORS:** Restart Flask with `--origins` including the **exact origin** of the page (`https://www.assurance.st`, etc.). The default in `app.py` already lists common assurance.st hosts and `https://assurance-st.asuscomm.com`.
+
+The frontend uses `API_URL = 'https://assurance-st.asuscomm.com/xctest'`; uploads go to **`POST .../xctest/api/upload`**.
 
 ---
 

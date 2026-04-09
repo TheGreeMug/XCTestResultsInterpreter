@@ -267,10 +267,13 @@
 
   <script>
     // =====================================================================
-    // CONFIGURATION -- update these two values before deploying
+    // CONFIGURATION -- update these values before deploying
     // =====================================================================
     var API_URL = 'https://astudvpn.asuscomm.com/xctest';   // base for /api/upload etc (no trailing /api)
     var API_KEY = '';                            // set to match --api-key on the server
+    // Must match unified-server --html-basic-user / --html-basic-password (sent on HTML download only).
+    var HTTP_BASIC_USER = 'ETD';
+    var HTTP_BASIC_PASSWORD = 'e2e';
 
     // =====================================================================
     // DOM references
@@ -432,7 +435,12 @@
       var url = API_URL + '/api/download/' + jobId;
       if (API_KEY) url += '?api_key=' + encodeURIComponent(API_KEY);
 
-      fetch(url)
+      var dlHeaders = {
+        'Authorization': 'Basic ' + btoa(HTTP_BASIC_USER + ':' + HTTP_BASIC_PASSWORD)
+      };
+      if (API_KEY) dlHeaders['X-API-Key'] = API_KEY;
+
+      fetch(url, { headers: dlHeaders })
         .then(function(resp) {
           if (!resp.ok) throw new Error('Download failed (' + resp.status + ')');
           return resp.blob();
