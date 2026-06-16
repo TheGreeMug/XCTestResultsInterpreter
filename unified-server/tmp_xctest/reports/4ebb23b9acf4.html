@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>XCTest Summary</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <style>
+    /* Dark theme (default) */
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                Arial, sans-serif; margin: 32px; background: #1a1a1a; color: #e0e0e0; }
+    .card { border: 1px solid #3a3a3a; border-radius: 12px; padding: 20px;
+             max-width: 720px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); background: #2b2b2b; overflow-x: auto; }
+    h1, h2 { margin: 0 0 8px 0; font-size: 22px; color: #fff; }
+    h2 { font-size: 18px; margin-top: 4px; }
+    .meta { color: #9ca3af; margin-bottom: 16px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+             margin: 16px 0 12px; }
+    .kpi { border: 1px solid #3a3a3a; border-radius: 10px; padding: 12px;
+            text-align: center; background: #1f1f1f; }
+    .kpi .label { color: #9ca3af; font-size: 12px; }
+    .kpi .value { font-size: 20px; margin-top: 6px; color: #fff; }
+    .small { color: #9ca3af; font-size: 12px; margin-top: 10px; }
+    .report-meta { margin: 12px 0 16px; padding: 10px 14px; background: #1f1f1f; border-radius: 8px; border: 1px solid #3a3a3a; }
+    .report-meta-row { font-size: 13px; display: flex; gap: 10px; margin-bottom: 4px; }
+    .report-meta-row:last-child { margin-bottom: 0; }
+    .report-meta-label { color: #9ca3af; min-width: 72px; }
+    .report-meta-value { color: #e0e0e0; }
+    canvas { max-width: 520px; margin: auto; }
+    table { color: #e0e0e0; table-layout: fixed; word-wrap: break-word; overflow-wrap: break-word; }
+    th, td { overflow-wrap: break-word; word-break: break-word; }
+    th { color: #d1d5db; }
+    .theme-toggle { margin-bottom: 12px; }
+    .theme-toggle button { background: #3a3a3a; color: #e0e0e0; border: 1px solid #555;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .theme-toggle button:hover { background: #4a4a4a; }
+    .screenshot-row { background: #1f1f1f; }
+    .screenshot-row .screenshot-label { color: #9ca3af; }
+
+    /* Light theme (when body has .light-theme) */
+    body.light-theme { background: #f5f5f5; color: #1a1a1a; }
+    body.light-theme .card { background: #fff; border-color: #ddd; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body.light-theme h1, body.light-theme h2 { color: #111; }
+    body.light-theme .meta, body.light-theme .small, body.light-theme .kpi .label { color: #555; }
+    body.light-theme .kpi { background: #f9f9f9; border-color: #ddd; }
+    body.light-theme .kpi .value { color: #111; }
+    body.light-theme table { color: #1a1a1a; }
+    body.light-theme th { color: #333; }
+    body.light-theme .theme-toggle button { background: #e5e5e5; color: #1a1a1a; border-color: #ccc; }
+    body.light-theme .theme-toggle button:hover { background: #d5d5d5; }
+    body.light-theme .screenshot-row { background: #f5f5f5; }
+    body.light-theme .screenshot-row .screenshot-label { color: #555; }
+    body.light-theme .report-meta { background: #f5f5f5; border-color: #ddd; }
+    body.light-theme .report-meta-label { color: #555; }
+    body.light-theme .report-meta-value { color: #111; }
+
+    /* Print: always light background and dark text for visibility */
+    @media print {
+      body, body.light-theme { background: #fff !important; color: #111 !important;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .card, .card * { color: #111 !important; background: transparent !important; }
+      .card { background: #fff !important; border: 1px solid #333 !important;
+        box-shadow: none !important; }
+      h1, h2 { color: #111 !important; }
+      .meta, .small, .kpi .label, .screenshot-label { color: #333 !important; }
+      .kpi { background: #f5f5f5 !important; border: 1px solid #ccc !important; color: #111 !important; }
+      .kpi .value { color: #111 !important; }
+      table, th, td { color: #111 !important; border-color: #333 !important; }
+      td { border-bottom-color: #ddd !important; }
+      .theme-toggle { display: none !important; }
+      body > p, .footer-note { color: #333 !important; }
+      .source-line { color: #111 !important; }
+      .report-meta { background: #f5f5f5 !important; border-color: #ccc !important; }
+      .report-meta-label { color: #333 !important; }
+      .report-meta-value { color: #111 !important; }
+      .screenshot-row { background: #f5f5f5 !important; }
+      .screenshot-row .screenshot-label { color: #111 !important; }
+      img { border-color: #999 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="theme-toggle">
+    <button type="button" onclick="document.body.classList.toggle('light-theme'); this.textContent = document.body.classList.contains('light-theme') ? 'Dark' : 'Light'; if (window.updateChartTheme) window.updateChartTheme();" aria-label="Toggle light/dark theme">Light</button>
+  </div>
+  <div class="card">
+    <h1>XCTest Summary</h1>
+    <div class="meta">This report is intended to be a quick overview of the test results. For detailed test results, please view the original xcresult bundle.</div>
+    <div class="report-meta">
+      <div class="report-meta-row"><span class="report-meta-label">Ran</span><span class="report-meta-value">2026-01-14 15:14</span></div>
+      <div class="report-meta-row"><span class="report-meta-label">Device</span><span class="report-meta-value">iPad Air 13-inch (M3) iOS Simulator, 26.2</span></div>
+    </div>
+    <div class="grid">
+      <div class="kpi"><div class="label">Total</div><div class="value">136</div></div>
+      <div class="kpi"><div class="label">Passed</div><div class="value">99</div></div>
+      <div class="kpi"><div class="label">Failed</div><div class="value">37</div></div>
+      <div class="kpi"><div class="label">Skipped</div><div class="value">0</div></div>
+    </div>
+    <canvas id="pie" width="520" height="320"></canvas>
+    <div class="small source-line">Source: Test-TouchChatUITests 1-2026.01.14_15-14-10-+0200.xcresult</div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    Chart.defaults.color = '#d1d5db';
+    Chart.defaults.borderColor = '#404040';
+    const ctx = document.getElementById('pie');
+    const pieChart = new Chart(ctx, {
+      type: 'pie',
+      data: {
+        labels: ['Passed', 'Failed', 'Skipped'],
+        datasets: [{ data: [99, 37, 0],
+          backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'],
+          borderColor: '#2b2b2b',
+          borderWidth: 2 }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, title: { display: false } }
+      }
+    });
+    function getLegendColor() {
+      return document.body.classList.contains('light-theme') ? '#333' : '#d1d5db';
+    }
+    window.addEventListener('beforeprint', function() {
+      pieChart.options.plugins.legend.labels.color = '#111';
+      pieChart.update();
+    });
+    window.addEventListener('afterprint', function() {
+      pieChart.options.plugins.legend.labels.color = getLegendColor();
+      pieChart.update();
+    });
+    window.updateChartTheme = function() {
+      if (typeof pieChart !== 'undefined' && pieChart.options.plugins.legend.labels) {
+        pieChart.options.plugins.legend.labels.color = getLegendColor();
+        pieChart.update();
+      }
+    };
+  </script>
+  <hr style="border: none; border-top: 1px solid #404040; margin: 24px 0 0 0;" />
+  <br /><br /><br />
+  <p class="footer-note" style="color: #6b7280; font-size: 12px; margin: 0;">This was built with passion</p>
+</body>
+</html>

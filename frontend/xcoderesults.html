@@ -426,7 +426,9 @@
           ' <a id="downloadAgainLink">Download again</a>';
         document.getElementById('downloadAgainLink').addEventListener('click', function(e) {
           e.preventDefault();
-          triggerDownload(currentJobId);
+          triggerDownload(currentJobId).catch(function(err) {
+            showHelpModal('Download failed', err.message || 'Unknown error', null, false);
+          });
         });
       } else {
         banner.textContent = msg;
@@ -565,12 +567,27 @@
       };
       if (API_KEY) dlHeaders['X-API-Key'] = API_KEY;
 
-      fetch(url, { headers: dlHeaders })
+      var timeoutMs = 120000;
+      var ctrl = new AbortController();
+      var tid = setTimeout(function() { ctrl.abort(); }, timeoutMs);
+
+      return fetch(url, { headers: dlHeaders, signal: ctrl.signal })
+        .finally(function() { clearTimeout(tid); })
         .then(function(resp) {
-          if (!resp.ok) throw new Error('Download failed (' + resp.status + ')');
+          if (!resp.ok) {
+            return resp.text().then(function() {
+              throw new Error(
+                'Download failed (HTTP ' + resp.status + '). ' +
+                'Check API key and HTML Basic Auth (must match unified-server: ETD / e2e).'
+              );
+            });
+          }
           return resp.blob();
         })
         .then(function(blob) {
+          if (!blob || blob.size === 0) {
+            throw new Error('Downloaded file was empty.');
+          }
           var objUrl = URL.createObjectURL(blob);
           var a = document.createElement('a');
           a.href = objUrl;
@@ -578,10 +595,16 @@
           document.body.appendChild(a);
           a.click();
           a.remove();
-          URL.revokeObjectURL(objUrl);
+          setTimeout(function() { URL.revokeObjectURL(objUrl); }, 60000);
         })
         .catch(function(err) {
-          showHelpModal('Download failed', err.message, null, false);
+          if (err.name === 'AbortError') {
+            throw new Error(
+              'Download timed out after ' + (timeoutMs / 1000) + 's. ' +
+              'If uploads work but this hangs, check Caddy/proxy timeouts and browser extensions.'
+            );
+          }
+          throw err;
         });
     }
 
@@ -619,16 +642,25 @@
               processingMessage.textContent = 'Done! Downloading report\u2026';
               setProgress(100);
 
-              triggerDownload(jobId);
-
-              setTimeout(function() {
-                hideProcessingOverlay();
-                resetFormState();
-                currentJobId = jobId;
-                showBanner('Report downloaded successfully!', 'success');
-              }, 1500);
-
-              setTimeout(function() { cleanupJob(jobId); }, 5000);
+              triggerDownload(jobId)
+                .then(function() {
+                  hideProcessingOverlay();
+                  resetFormState();
+                  currentJobId = jobId;
+                  showBanner('Report downloaded successfully!', 'success');
+                  setTimeout(function() { cleanupJob(jobId); }, 5000);
+                })
+                .catch(function(err) {
+                  hideProcessingOverlay();
+                  resetFormState();
+                  showHelpModal(
+                    'Download failed',
+                    err.message || 'Could not download the report.',
+                    'Confirm this page matches server auth (ETD/e2e) and redeploy the latest xcoderesults.html. ' +
+                    'In DevTools Network, look for GET .../api/download/...',
+                    false
+                  );
+                });
 
             } else if (data.status === 'error') {
               clearInterval(interval);
